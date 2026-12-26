@@ -12,11 +12,38 @@
 <style>
 html,body{margin:0;height:100%;background:#0c0f1a}
 iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#0c0f1a}
+#micw{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:9}
+#micw.show{display:flex}
+#mic{pointer-events:auto;width:64px;height:64px;border-radius:50%;border:0;background:#0a84ff;color:#fff;font-size:30px;box-shadow:0 4px 16px rgba(0,0,0,.4);padding:0}
+#mic.on{background:#ff3b30}
+#miclb{font:600 13px -apple-system,Arial,sans-serif;color:#fff;background:rgba(12,15,26,.8);padding:3px 10px;border-radius:10px}
 </style></head><body>
 <iframe src="https://script.google.com/macros/s/AKfycbxtwynE1i1lz6LBj3dcjTvLMLwTa-gIj3MrTrclYZDkC5Y7JI61UX-RM8fuaLt-QQ/exec" allow="camera; clipboard-write; fullscreen"></iframe>
+<div id="micw"><button id="mic" type="button" aria-label="Micro">🎤</button><div id="miclb">Bấm để đọc</div></div>
 <script>
 const FR = document.querySelector('iframe');
 function under(w){ for (let i=0; i<4 && w; i++){ if (w===FR.contentWindow) return true; if (w===w.parent) break; w=w.parent; } return false; }
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let appOrigin = null, lang = 'vi-VN', rec = null, listening = false, sess = 0, denied = false;
+const $ = id => document.getElementById(id);
+function toApp(m){ try{ FR.contentWindow.postMessage(m, appOrigin); }catch(x){} }
+function ui(on){ listening = on; $('mic').classList.toggle('on', on); $('miclb').textContent = on ? 'Đang nghe' : 'Bấm để đọc'; }
+function stopMic(){ if (rec){ try{ rec.stop(); }catch(x){} } }
+function startMic(){
+  if (!SR || listening) return;
+  const r = new SR(); rec = r; r.lang = lang; r.continuous = true; r.interimResults = true;
+  const my = sess = Date.now();
+  r.onstart = () => { if (rec!==r) return; ui(true); toApp({dx:'mic-state', s:'listening'}); };
+  r.onresult = ev => { if (rec!==r) return; let t=''; for (let i=0;i<ev.results.length;i++) t += ev.results[i][0].transcript; toApp({dx:'mic-text', sess:my, text:t}); };
+  r.onerror = ev => {
+    if (rec!==r) return;
+    if (ev.error==='not-allowed' || ev.error==='service-not-allowed'){ denied = true; toApp({dx:'mic-state', s:'denied'}); }
+    else if (ev.error!=='no-speech' && ev.error!=='aborted'){ toApp({dx:'mic-state', s:'error'}); }
+  };
+  r.onend = () => { if (rec!==r) return; ui(false); toApp({dx:'mic-state', s:'stopped'}); };
+  try { r.start(); } catch(x){ toApp({dx:'mic-state', s:'error'}); }
+}
+$('mic').addEventListener('click', () => { if (listening) stopMic(); else startMic(); });
 addEventListener('message', e => {
   if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
   if (!e.source || !under(e.source)) return;
@@ -24,6 +51,16 @@ addEventListener('message', e => {
   if (d.dx === 'tk-get') e.source.postMessage({dx:'tk', v: localStorage.getItem('dx_tk') || ''}, e.origin);
   else if (d.dx === 'tk-set' && typeof d.v === 'string' && /^s1\.[\w.-]{20,400}$/.test(d.v)) localStorage.setItem('dx_tk', d.v);
   else if (d.dx === 'tk-clear') localStorage.removeItem('dx_tk');
+  else if (d.dx === 'mic-show'){
+    appOrigin = e.origin;
+    if (d.on){
+      if (typeof d.lang === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(d.lang)) lang = d.lang;
+      if (!SR){ toApp({dx:'mic-state', s:'unsupported'}); return; }
+      $('micw').classList.add('show'); toApp({dx:'mic-state', s:'ready'});
+    } else {
+      $('micw').classList.remove('show'); stopMic();
+    }
+  }
 });
 </script>
 </body></html>
