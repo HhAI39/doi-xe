@@ -34,14 +34,18 @@ function startMic(){
   const r = new SR(); rec = r; r.lang = lang; r.continuous = true; r.interimResults = true;
   const my = sess = Date.now();
   r.onstart = () => { if (rec!==r) return; ui(true); toApp({dx:'mic-state', s:'listening'}); };
+  r.onaudiostart = () => { if (rec!==r) return; toApp({dx:'mic-state', s:'audio'}); };
+  r.onsoundstart = () => { if (rec!==r) return; toApp({dx:'mic-state', s:'sound'}); };
+  r.onspeechstart = () => { if (rec!==r) return; toApp({dx:'mic-state', s:'speech'}); };
   r.onresult = ev => { if (rec!==r) return; let t=''; for (let i=0;i<ev.results.length;i++) t += ev.results[i][0].transcript; toApp({dx:'mic-text', sess:my, text:t}); };
   r.onerror = ev => {
     if (rec!==r) return;
-    if (ev.error==='not-allowed' || ev.error==='service-not-allowed'){ denied = true; toApp({dx:'mic-state', s:'denied'}); }
-    else if (ev.error!=='no-speech' && ev.error!=='aborted'){ toApp({dx:'mic-state', s:'error'}); }
+    if (ev.error==='not-allowed' || ev.error==='service-not-allowed'){ denied = true; toApp({dx:'mic-state', s:'denied', code:ev.error}); }
+    else if (ev.error==='no-speech'){ toApp({dx:'mic-state', s:'nospeech', code:ev.error}); }
+    else { toApp({dx:'mic-state', s:'error', code:ev.error}); }
   };
   r.onend = () => { if (rec!==r) return; ui(false); toApp({dx:'mic-state', s:'stopped'}); };
-  try { r.start(); } catch(x){ toApp({dx:'mic-state', s:'error'}); }
+  try { r.start(); } catch(x){ toApp({dx:'mic-state', s:'error', code:String(x && x.name || x)}); }
 }
 $('mic').addEventListener('click', () => { if (listening) stopMic(); else startMic(); });
 addEventListener('message', e => {
@@ -61,6 +65,7 @@ addEventListener('message', e => {
       $('micw').classList.remove('show'); stopMic();
     }
   }
+  else if (d.dx === 'mic-restart'){ appOrigin = e.origin; stopMic(); setTimeout(startMic, 400); }
 });
 </script>
 </body></html>
