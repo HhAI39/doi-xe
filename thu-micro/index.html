@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thử micro">
+<title>Thử micro</title>
+<style>
+html,body{margin:0;min-height:100%;background:#0c0f1a;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;gap:18px;padding:28px 20px;box-sizing:border-box;text-align:center}
+h1{margin:0;font-size:22px}
+#mode,#st{font-size:15px;color:#8e98b0;line-height:1.5}
+#mic{width:150px;height:150px;border-radius:50%;border:0;background:#0a84ff;color:#fff;font-size:70px;cursor:pointer}
+#mic.on{background:#ff3b30}
+#out{width:100%;max-width:420px;min-height:110px;background:#1a2036;border-radius:14px;padding:14px;box-sizing:border-box;font-size:20px;text-align:left;white-space:pre-wrap}
+#err{color:#ff9f0a;font-size:16px;max-width:420px}
+</style></head><body>
+<h1>Thử micro</h1>
+<div id="mode"></div>
+<button id="mic" type="button">🎤</button>
+<div id="st">Bấm nút micro rồi nói tiếng Việt</div>
+<div id="out"></div>
+<div id="err"></div>
+<script>
+const $=id=>document.getElementById(id);
+const standalone=(navigator.standalone===true)||matchMedia('(display-mode: standalone)').matches;
+$('mode').textContent=standalone?'Đang mở: từ biểu tượng màn hình chính':'Đang mở: bằng Safari/trình duyệt';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,on=false;
+if(!SR){$('err').textContent='Máy/trình duyệt này không hỗ trợ nhận giọng nói (không có SpeechRecognition).';$('mic').disabled=true;}
+else{
+  rec=new SR();rec.lang='vi-VN';rec.interimResults=true;rec.continuous=false;
+  rec.onstart=()=>{on=true;$('mic').classList.add('on');$('st').textContent='Đang nghe... hãy nói';$('err').textContent='';};
+  rec.onend=()=>{on=false;$('mic').classList.remove('on');$('st').textContent='Đã dừng. Bấm micro để nói tiếp';};
+  rec.onerror=e=>{$('err').textContent='Lỗi: '+e.error+(e.message?' - '+e.message:'')+(e.error==='not-allowed'||e.error==='service-not-allowed'?' (máy chưa cho phép dùng micro hoặc Đọc chính tả)':'');};
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;$('out').textContent=t;};
+  $('mic').onclick=()=>{if(on){rec.stop();return;}try{$('out').textContent='';rec.start();}catch(x){$('err').textContent='Lỗi: '+x.message;}};
+}
+</script>
+</body></html>
