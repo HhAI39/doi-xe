@@ -19,18 +19,21 @@ iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#0
 #miclb{font:600 13px -apple-system,Arial,sans-serif;color:#fff;background:rgba(12,15,26,.8);padding:3px 10px;border-radius:10px}
 #pushb{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));display:none;z-index:10;border:0;border-radius:22px;background:#0a84ff;color:#fff;font:600 17px -apple-system,Arial,sans-serif;padding:12px 22px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #pushb.show{display:block}
-#dbg{position:fixed;left:4px;top:calc(2px + env(safe-area-inset-top));max-width:92vw;z-index:11;pointer-events:none;font:10px/1.25 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.65);padding:2px 5px;border-radius:4px;white-space:pre-wrap}
+#dbg{display:none;position:fixed;left:4px;top:calc(2px + env(safe-area-inset-top));max-width:92vw;z-index:11;pointer-events:none;font:10px/1.25 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.65);padding:2px 5px;border-radius:4px;white-space:pre-wrap}
 </style></head><body>
 <iframe src="https://script.google.com/macros/s/AKfycbxtwynE1i1lz6LBj3dcjTvLMLwTa-gIj3MrTrclYZDkC5Y7JI61UX-RM8fuaLt-QQ/exec" allow="camera; clipboard-write; fullscreen"></iframe>
 <div id="micw"><button id="mic" type="button" aria-label="Micro">🎤</button><div id="miclb">Bấm để đọc</div></div>
 <div id="dbg"></div>
 <button id="pushb" type="button">🔔 Bật thông báo</button>
 <script>
-const VER = 'v3-dbg';
+const VER = 'v3';
 const LOG = [];
 function L(t){ LOG.push(new Date().toTimeString().slice(3,8)+' '+t); while(LOG.length>7) LOG.shift(); const d=document.getElementById('dbg'); if(d) d.textContent = VER+'\n'+LOG.join('\n'); }
 L('mo trang');
 const FR = document.querySelector('iframe');
+let wantOpen = new URLSearchParams(location.search).get('mo');
+function sendOpen(){ if (wantOpen && appOrigin){ toApp({dx:'open', to:wantOpen}); L('gui open '+wantOpen); wantOpen = null; } }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { const m = ev.data || {}; if (m.dx==='open' && typeof m.to==='string'){ wantOpen = m.to.slice(0,30); sendOpen(); } });
 const SCOPE = '/doi-xe/quan-ly/';
 function under(w){ for (let i=0; i<4 && w; i++){ if (w===FR.contentWindow) return true; if (w===w.parent) break; w=w.parent; } return false; }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -105,6 +108,7 @@ addEventListener('message', e => {
     }
   }
   else if (d.dx === 'mic-restart'){ appOrigin = e.origin; stopMic(); setTimeout(startMic, 400); }
+  else if (d.dx === 'open-get'){ appOrigin = e.origin; sendOpen(); }
   else if (d.dx === 'push-state'){ appOrigin = e.origin; pushState(); }
   else if (d.dx === 'push-ask'){
     appOrigin = e.origin;
