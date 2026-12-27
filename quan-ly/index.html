@@ -30,7 +30,8 @@ function under(w){ for (let i=0; i<4 && w; i++){ if (w===FR.contentWindow) retur
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let appOrigin = null, lang = 'vi-VN', rec = null, listening = false, sess = 0, denied = false, pushKey = null;
 const $ = id => document.getElementById(id);
-function toApp(m){ try{ FR.contentWindow.postMessage(m, appOrigin); }catch(x){} }
+let appWin = null;
+function toApp(m){ try{ (appWin || FR.contentWindow).postMessage(m, appOrigin); }catch(x){} }
 function ui(on){ listening = on; $('mic').classList.toggle('on', on); $('miclb').textContent = on ? 'Đang nghe' : 'Bấm để đọc'; }
 function stopMic(){ if (rec){ try{ rec.stop(); }catch(x){} } }
 function startMic(){
@@ -81,6 +82,7 @@ addEventListener('message', e => {
   if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
   if (!e.source || !under(e.source)) return;
   const d = e.data || {};
+  if (d.dx && d.dx!=='tk-get' && d.dx!=='tk-set' && d.dx!=='tk-clear') appWin = e.source;
   if (d.dx === 'tk-get') e.source.postMessage({dx:'tk', v: localStorage.getItem('dx_tk') || ''}, e.origin);
   else if (d.dx === 'tk-set' && typeof d.v === 'string' && /^s1\.[\w.-]{20,400}$/.test(d.v)) localStorage.setItem('dx_tk', d.v);
   else if (d.dx === 'tk-clear') localStorage.removeItem('dx_tk');
