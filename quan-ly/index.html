@@ -19,11 +19,17 @@ iframe{position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#0
 #miclb{font:600 13px -apple-system,Arial,sans-serif;color:#fff;background:rgba(12,15,26,.8);padding:3px 10px;border-radius:10px}
 #pushb{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));display:none;z-index:10;border:0;border-radius:22px;background:#0a84ff;color:#fff;font:600 17px -apple-system,Arial,sans-serif;padding:12px 22px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #pushb.show{display:block}
+#dbg{position:fixed;left:4px;top:calc(2px + env(safe-area-inset-top));max-width:92vw;z-index:11;pointer-events:none;font:10px/1.25 ui-monospace,Menlo,monospace;color:#9f9;background:rgba(0,0,0,.65);padding:2px 5px;border-radius:4px;white-space:pre-wrap}
 </style></head><body>
 <iframe src="https://script.google.com/macros/s/AKfycbxtwynE1i1lz6LBj3dcjTvLMLwTa-gIj3MrTrclYZDkC5Y7JI61UX-RM8fuaLt-QQ/exec" allow="camera; clipboard-write; fullscreen"></iframe>
 <div id="micw"><button id="mic" type="button" aria-label="Micro">🎤</button><div id="miclb">Bấm để đọc</div></div>
+<div id="dbg"></div>
 <button id="pushb" type="button">🔔 Bật thông báo</button>
 <script>
+const VER = 'v3-dbg';
+const LOG = [];
+function L(t){ LOG.push(new Date().toTimeString().slice(3,8)+' '+t); while(LOG.length>7) LOG.shift(); const d=document.getElementById('dbg'); if(d) d.textContent = VER+'\n'+LOG.join('\n'); }
+L('mo trang');
 const FR = document.querySelector('iframe');
 const SCOPE = '/doi-xe/quan-ly/';
 function under(w){ for (let i=0; i<4 && w; i++){ if (w===FR.contentWindow) return true; if (w===w.parent) break; w=w.parent; } return false; }
@@ -31,7 +37,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let appOrigin = null, lang = 'vi-VN', rec = null, listening = false, sess = 0, denied = false, pushKey = null;
 const $ = id => document.getElementById(id);
 let appWin = null;
-function toApp(m){ try{ (appWin || FR.contentWindow).postMessage(m, appOrigin); }catch(x){} }
+function toApp(m){ try{ if(m.dx==='push-state'||m.dx==='push-sub'||m.dx==='push-err') L('gui '+m.dx+(m.msg?' '+m.msg:'')+(m.supported!==undefined?' sup='+m.supported+' sa='+m.standalone+' perm='+m.perm:'')+' ->'+(appWin?'src':'fr')+' '+String(appOrigin).slice(8,20)); (appWin || FR.contentWindow).postMessage(m, appOrigin); }catch(x){ L('loi gui '+x); } }
 function ui(on){ listening = on; $('mic').classList.toggle('on', on); $('miclb').textContent = on ? 'Đang nghe' : 'Bấm để đọc'; }
 function stopMic(){ if (rec){ try{ rec.stop(); }catch(x){} } }
 function startMic(){
@@ -67,20 +73,22 @@ async function pushState(){
 }
 $('pushb').addEventListener('click', async () => {
   try{
-    const perm = await Notification.requestPermission();
+    L('bam nut bat');
+    const perm = await Notification.requestPermission(); L('perm='+perm);
     if (perm !== 'granted'){ $('pushb').classList.remove('show'); toApp({dx:'push-err', msg:'perm-'+perm}); return; }
-    const reg = await navigator.serviceWorker.register('sw.js', {scope:SCOPE});
-    await navigator.serviceWorker.ready;
+    const reg = await navigator.serviceWorker.register('sw.js', {scope:SCOPE}); L('sw dang ky');
+    await navigator.serviceWorker.ready; L('sw san sang');
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(pushKey)});
+    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(pushKey)}); L('subscribe xong');
     $('pushb').classList.remove('show');
     toApp({dx:'push-sub', sub:sub.toJSON()});
-  }catch(x){ $('pushb').classList.remove('show'); toApp({dx:'push-err', msg:String(x && x.message || x).slice(0,200)}); }
+  }catch(x){ L('loi: '+String(x&&x.message||x).slice(0,80)); $('pushb').classList.remove('show'); toApp({dx:'push-err', msg:String(x && x.message || x).slice(0,200)}); }
 });
 
 addEventListener('message', e => {
-  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
-  if (!e.source || !under(e.source)) return;
+  if (e.data && e.data.dx && e.data.dx.indexOf('mic')!==0) L('nhan '+e.data.dx+' '+String(e.origin).slice(8,24));
+  if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)){ if(e.data && e.data.dx) L('bo: origin la '+e.origin); return; }
+  if (!e.source || !under(e.source)){ if(e.data && e.data.dx) L('bo: khong thuoc khung'); return; }
   const d = e.data || {};
   if (d.dx && d.dx!=='tk-get' && d.dx!=='tk-set' && d.dx!=='tk-clear') appWin = e.source;
   if (d.dx === 'tk-get') e.source.postMessage({dx:'tk', v: localStorage.getItem('dx_tk') || ''}, e.origin);
@@ -100,7 +108,7 @@ addEventListener('message', e => {
   else if (d.dx === 'push-state'){ appOrigin = e.origin; pushState(); }
   else if (d.dx === 'push-ask'){
     appOrigin = e.origin;
-    if (typeof d.key === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(d.key) && pushSupported()){ pushKey = d.key; $('pushb').classList.add('show'); }
+    if (typeof d.key === 'string' && /^[A-Za-z0-9_-]{80,100}$/.test(d.key) && pushSupported()){ pushKey = d.key; $('pushb').classList.add('show'); L('hien nut xanh'); }
     else toApp({dx:'push-err', msg:'khong-ho-tro-hoac-khoa-sai'});
   }
 });
