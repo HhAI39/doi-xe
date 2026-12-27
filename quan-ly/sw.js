@@ -10,7 +10,7 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({type:'window', includeUncontrolled:true});
-    for (const c of all) { if (c.url.indexOf('/doi-xe/quan-ly/') !== -1 && 'focus' in c) return c.focus(); }
-    return self.clients.openWindow('/doi-xe/quan-ly/');
+    for (const c of all) { if (c.url.indexOf('/doi-xe/quan-ly/') !== -1 && 'focus' in c) { try { c.postMessage({dx:'open', to:'nghi-phep'}); } catch (x) {} return c.focus(); } }
+    return self.clients.openWindow('/doi-xe/quan-ly/?mo=nghi-phep');
   })());
 });
